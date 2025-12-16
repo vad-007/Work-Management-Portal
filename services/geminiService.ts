@@ -1,0 +1,66 @@
+import { GoogleGenAI, Type } from "@google/genai";
+
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+export const generateCaseDetails = async (caseId: string): Promise<any> => {
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: `Generate realistic details for a financial account case with ID "${caseId}". 
+      If the ID ends in '99', make it a high-priority "Work in Progress" case. 
+      Otherwise, make it "Available" or "Completed" randomly.
+      Provide a brief technical description of the task required.`,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            status: { type: Type.STRING },
+            type: { type: Type.STRING },
+            description: { type: Type.STRING },
+            priority: { type: Type.STRING }
+          }
+        }
+      }
+    });
+    
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini API Error:", error);
+    // Fallback if API fails or key is missing
+    return {
+      id: caseId,
+      status: "Available",
+      type: "General Inquiry",
+      description: "Standard account verification needed.",
+      priority: "Medium"
+    };
+  }
+};
+
+export const analyzePerformance = async (metrics: any): Promise<string> => {
+    try {
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: `Analyze these production metrics and give a 2-sentence coaching tip for the employee: ${JSON.stringify(metrics)}`
+        });
+        return response.text;
+    } catch (e) {
+        return "Keep up the good work! Focus on maintaining consistent effectiveness.";
+    }
+}
+
+export const analyzeReportData = async (data: any[]): Promise<string> => {
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: `You are an MIS analyst. Summarize the following list of outstanding cases. 
+      Highlight the oldest cases and suggest prioritization. 
+      Keep it under 50 words. Data: ${JSON.stringify(data.slice(0, 10))}` 
+    });
+    return response.text;
+  } catch (e) {
+    return "Focus on clearing cases with aging greater than 5 days.";
+  }
+};
