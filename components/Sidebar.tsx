@@ -1,12 +1,13 @@
 import React from 'react';
-import { ViewState, User } from '../types';
+import { ViewState, User, UserStatus } from '../types';
 import { 
   LayoutDashboard, 
   FileText, 
   Search, 
   CalendarClock, 
   LogOut,
-  Users
+  Users,
+  Activity
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -15,6 +16,8 @@ interface SidebarProps {
   onChangeView: (view: ViewState) => void;
   onLogout: () => void;
   activeUserCount: number;
+  currentStatus: UserStatus;
+  onStatusChange: (status: UserStatus) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ 
@@ -22,7 +25,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   currentView, 
   onChangeView, 
   onLogout,
-  activeUserCount
+  activeUserCount,
+  currentStatus,
+  onStatusChange
 }) => {
   
   const navItems = [
@@ -63,6 +68,31 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <div className="p-4 bg-slate-800/50 border-t border-slate-700">
+        {/* Status Dropdown */}
+        <div className="mb-4">
+            <label className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1 block">
+                Current Status
+            </label>
+            <div className="relative">
+                <select
+                    value={currentStatus}
+                    onChange={(e) => onStatusChange(e.target.value as UserStatus)}
+                    className="w-full appearance-none bg-slate-700 text-white border border-slate-600 rounded-lg py-2 pl-9 pr-4 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium shadow-inner cursor-pointer"
+                >
+                    <optgroup label="Top Available" className="bg-slate-800 text-slate-300">
+                        <option value={UserStatus.REGULAR} className="text-white">Regular</option>
+                    </optgroup>
+                    <optgroup label="Top Unavailable" className="bg-slate-800 text-slate-300">
+                        <option value={UserStatus.COMFORT_BREAK}>Comfort Break</option>
+                        <option value={UserStatus.MEETING}>Meeting</option>
+                        <option value={UserStatus.LUNCH}>Lunch</option>
+                        <option value={UserStatus.TRAINING}>Training</option>
+                    </optgroup>
+                </select>
+                <Activity className={`absolute left-2.5 top-1/2 transform -translate-y-1/2 w-4 h-4 ${currentStatus === UserStatus.REGULAR ? 'text-emerald-400' : 'text-amber-400'}`} />
+            </div>
+        </div>
+
         <div className="flex items-center space-x-2 mb-4 text-emerald-400">
             <Users size={16} />
             <span className="text-xs font-semibold">{activeUserCount} Active Users</span>
@@ -75,6 +105,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <button 
             onClick={onLogout}
             className="p-2 hover:bg-slate-700 rounded-full text-slate-400 hover:text-red-400 transition-colors"
+            title="Logout"
           >
             <LogOut size={18} />
           </button>

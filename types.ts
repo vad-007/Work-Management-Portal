@@ -12,11 +12,28 @@ export enum CaseStatus {
   BLOCKED = 'Blocked'
 }
 
+export enum UserStatus {
+  REGULAR = 'Regular',
+  LUNCH = 'Lunch',
+  MEETING = 'Meeting',
+  TRAINING = 'Training',
+  COMFORT_BREAK = 'Comfort Break'
+}
+
+export const STATUS_CONFIG: Record<UserStatus, { color: string; label: string; type: 'Available' | 'Unavailable'; barColor: string }> = {
+  [UserStatus.REGULAR]: { color: 'text-blue-600', label: 'Regular', type: 'Available', barColor: 'bg-gradient-to-r from-blue-500 via-indigo-500 to-indigo-600' },
+  [UserStatus.LUNCH]: { color: 'text-amber-600', label: 'Lunch', type: 'Unavailable', barColor: 'bg-amber-400' },
+  [UserStatus.MEETING]: { color: 'text-purple-600', label: 'Meeting', type: 'Unavailable', barColor: 'bg-purple-500' },
+  [UserStatus.TRAINING]: { color: 'text-pink-600', label: 'Training', type: 'Unavailable', barColor: 'bg-pink-500' },
+  [UserStatus.COMFORT_BREAK]: { color: 'text-teal-600', label: 'Comfort Break', type: 'Unavailable', barColor: 'bg-teal-500' }
+};
+
 export interface User {
   id: string;
   name: string;
   role: string;
   isOnline: boolean;
+  status: UserStatus;
 }
 
 export interface ProductionMetric {
