@@ -152,7 +152,7 @@ const CaseEnquiry: React.FC<CaseEnquiryProps> = ({ currentUser, caseStore, onUpd
       <div className="max-w-6xl mx-auto pb-20">
         <div className="mb-8 flex justify-between items-end">
             <div>
-                <h2 className="text-2xl font-black text-slate-800 tracking-tight">Financial Reconciliation Engine</h2>
+                <h2 className="text-2xl font-black text-slate-800 tracking-tight">Team Imbalance</h2>
                 <p className="text-slate-500 font-medium italic">Utility Industry vs. Customer Billing Alignment</p>
             </div>
             {foundCase && (
