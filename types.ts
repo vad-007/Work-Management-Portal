@@ -12,6 +12,16 @@ export enum CaseStatus {
   BLOCKED = 'Blocked'
 }
 
+export enum ActionCategory {
+  GENERAL = 'General Note',
+  MAIL_TO_CUSTOMER = 'Mail to Customer',
+  QUERY_TO_INDUSTRY = 'Query to Industry',
+  METER_READ_REQ = 'Meter Read Request',
+  BILLING_ALIGNMENT = 'Billing Realignment',
+  INDUSTRY_VAL = 'Industry Charge Validation',
+  TECH_DISCREPANCY = 'Technical Discrepancy'
+}
+
 export enum UserStatus {
   REGULAR = 'Regular',
   LUNCH = 'Lunch',
@@ -36,12 +46,13 @@ export interface User {
   status: UserStatus;
 }
 
-export interface ProductionMetric {
-  date: string;
-  hoursWorked: number;
-  accountsProcessed: number;
-  effectiveness: number; // Accounts per hour
-  adherence: number; // Percentage
+export interface CaseAction {
+  id: string;
+  timestamp: string;
+  user: string;
+  note: string;
+  statusAtTime: CaseStatus;
+  category: ActionCategory;
 }
 
 export interface CaseData {
@@ -51,6 +62,17 @@ export interface CaseData {
   assignedTo?: string;
   description: string;
   priority: 'High' | 'Medium' | 'Low';
+  history: CaseAction[];
+  utilityType?: 'Electricity' | 'Gas';
+  imbalanceAmount?: string;
+}
+
+export interface ProductionMetric {
+  date: string;
+  hoursWorked: number;
+  accountsProcessed: number;
+  effectiveness: number; // Accounts per hour
+  adherence: number; // Percentage
 }
 
 export interface AttendancePlan {

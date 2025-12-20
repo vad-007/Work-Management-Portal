@@ -4,8 +4,9 @@ const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 export const generateCaseDetails = async (caseId: string): Promise<any> => {
   try {
+    // Fix: Updated to recommended model 'gemini-3-flash-preview' for text tasks.
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3-flash-preview',
       contents: `Generate realistic details for a financial account case with ID "${caseId}". 
       If the ID ends in '99', make it a high-priority "Work in Progress" case. 
       Otherwise, make it "Available" or "Completed" randomly.
@@ -25,7 +26,8 @@ export const generateCaseDetails = async (caseId: string): Promise<any> => {
       }
     });
     
-    return JSON.parse(response.text);
+    // Fix: response.text is a property, used with trim() and fallback.
+    return JSON.parse(response.text?.trim() || '{}');
   } catch (error) {
     console.error("Gemini API Error:", error);
     // Fallback if API fails or key is missing
@@ -41,11 +43,12 @@ export const generateCaseDetails = async (caseId: string): Promise<any> => {
 
 export const analyzePerformance = async (metrics: any): Promise<string> => {
     try {
+        // Fix: Updated to recommended model 'gemini-3-flash-preview' for reasoning tasks.
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3-flash-preview',
             contents: `Analyze these production metrics and give a 2-sentence coaching tip for the employee: ${JSON.stringify(metrics)}`
         });
-        return response.text;
+        return response.text || "Keep up the good work!";
     } catch (e) {
         return "Keep up the good work! Focus on maintaining consistent effectiveness.";
     }
@@ -53,13 +56,14 @@ export const analyzePerformance = async (metrics: any): Promise<string> => {
 
 export const analyzeReportData = async (data: any[]): Promise<string> => {
   try {
+    // Fix: Updated to recommended model 'gemini-3-flash-preview' for summarization.
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3-flash-preview',
       contents: `You are an MIS analyst. Summarize the following list of outstanding cases. 
       Highlight the oldest cases and suggest prioritization. 
       Keep it under 50 words. Data: ${JSON.stringify(data.slice(0, 10))}` 
     });
-    return response.text;
+    return response.text || "Prioritize cases with higher aging.";
   } catch (e) {
     return "Focus on clearing cases with aging greater than 5 days.";
   }

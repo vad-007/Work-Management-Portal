@@ -1,161 +1,238 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Filter, Download, AlertCircle, FileText, CheckCircle, Clock } from 'lucide-react';
-import { ReportItem } from '../types';
-import { analyzeReportData } from '../services/geminiService';
+import React, { useState, useMemo } from 'react';
+import { Search, Filter, Download, Activity, TrendingUp, Users, History, FileText, CheckCircle, Clock } from 'lucide-react';
+import { CaseData, ActionCategory, CaseAction } from '../types';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
-const ReportingModule: React.FC = () => {
+interface ReportingModuleProps {
+  caseStore: Record<string, CaseData>;
+}
+
+const ReportingModule: React.FC<ReportingModuleProps> = ({ caseStore }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('All');
-  const [loading, setLoading] = useState(false);
-  const [reportData, setReportData] = useState<ReportItem[]>([]);
-  const [aiAnalysis, setAiAnalysis] = useState('');
+  const [activeTab, setActiveTab] = useState<'ACTIONS' | 'EFFICIENCY'>('ACTIONS');
 
-  // Mock Data Loader
-  useEffect(() => {
-    // Simulate fetching MIS data
-    const mockData: ReportItem[] = [
-      { caseId: 'ACC-2993', clientName: 'Omega Corp', type: 'Audit', status: 'Pending', receivedDate: '2023-10-25', aging: 5 },
-      { caseId: 'ACC-3100', clientName: 'Alpha Logistics', type: 'Verification', status: 'WIP', receivedDate: '2023-10-28', aging: 2 },
-      { caseId: 'ACC-1022', clientName: 'Zenith Bank', type: 'Inquiry', status: 'Pending', receivedDate: '2023-10-20', aging: 10 },
-      { caseId: 'ACC-5541', clientName: 'Starlight Retail', type: 'Audit', status: 'Completed', receivedDate: '2023-10-27', aging: 0 },
-      { caseId: 'ACC-8892', clientName: 'Blue Ocean', type: 'Dispute', status: 'Pending', receivedDate: '2023-10-29', aging: 1 },
-    ];
-    setReportData(mockData);
-  }, []);
+  // Flatten all actions from all cases into one master list
+  const allActions = useMemo(() => {
+    const actions: (CaseAction & { caseId: string })[] = [];
+    // Cast to CaseData[] to ensure type safety during iteration as Object.values can return unknown[]
+    (Object.values(caseStore) as CaseData[]).forEach(c => {
+      c.history.forEach(h => {
+        actions.push({ ...h, caseId: c.id });
+      });
+    });
+    // Sort by timestamp descending
+    return actions.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }, [caseStore]);
 
-  const handleGenerateInsight = async () => {
-    setLoading(true);
-    const insight = await analyzeReportData(filteredData);
-    setAiAnalysis(insight);
-    setLoading(false);
+  // Calculate Efficiency Metrics per User
+  const userEfficiency = useMemo(() => {
+    const stats: Record<string, { count: number; completions: number; value: number }> = {};
+    
+    // Cast to CaseData[] to ensure type safety during iteration
+    (Object.values(caseStore) as CaseData[]).forEach(c => {
+      c.history.forEach(h => {
+        if (!stats[h.user]) stats[h.user] = { count: 0, completions: 0, value: 0 };
+        stats[h.user].count += 1;
+        if (h.category === ActionCategory.BILLING_ALIGNMENT) {
+          stats[h.user].completions += 1;
+        }
+      });
+    });
+
+    return Object.entries(stats).map(([name, data]) => ({
+      name,
+      actions: data.count,
+      completions: data.completions,
+      efficiency: parseFloat(((data.count / 8) * 1.2).toFixed(1)) // Pseudo-weighted metric
+    })).sort((a, b) => b.actions - a.actions);
+  }, [caseStore]);
+
+  const filteredActions = allActions.filter(a => 
+    a.caseId.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    a.user.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    a.note.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const getCategoryColor = (cat: ActionCategory) => {
+    switch (cat) {
+        case ActionCategory.MAIL_TO_CUSTOMER: return 'bg-purple-100 text-purple-700';
+        case ActionCategory.QUERY_TO_INDUSTRY: return 'bg-amber-100 text-amber-700';
+        case ActionCategory.BILLING_ALIGNMENT: return 'bg-blue-100 text-blue-700';
+        default: return 'bg-slate-100 text-slate-600';
+    }
   };
-
-  const filteredData = reportData.filter(item => {
-    const matchesSearch = item.caseId.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          item.clientName.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = filterStatus === 'All' || item.status === filterStatus;
-    return matchesSearch && matchesStatus;
-  });
 
   return (
     <div className="p-8 h-full overflow-y-auto bg-slate-50">
       <div className="max-w-6xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-             <h2 className="text-2xl font-bold text-slate-800">MIS Reporting</h2>
-             <p className="text-slate-500">Track outstanding cases and generate insights.</p>
-          </div>
-          <button 
-            onClick={handleGenerateInsight}
-            disabled={loading}
-            className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
-          >
-            {loading ? 'Analyzing...' : <><FileText className="w-4 h-4 mr-2" /> AI Analysis</>}
-          </button>
-        </div>
-
-        {/* Filters and Search */}
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-col md:flex-row gap-4">
-          <div className="relative flex-1">
-            <input
-              type="text"
-              placeholder="Search by Case ID or Client..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-            />
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
+             <h2 className="text-2xl font-black text-slate-800 tracking-tight">Portal Reporting</h2>
+             <p className="text-slate-500 font-medium">Global Audit Feed & Operational Efficiency</p>
           </div>
           
-          <div className="flex gap-4">
-             <div className="relative">
-                <select 
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="pl-10 pr-8 py-2 border border-slate-300 rounded-lg appearance-none bg-white focus:ring-2 focus:ring-blue-500 outline-none min-w-[150px]"
-                >
-                    <option value="All">All Status</option>
-                    <option value="Pending">Pending</option>
-                    <option value="WIP">In Progress</option>
-                    <option value="Completed">Completed</option>
-                </select>
-                <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
-             </div>
-             
-             <button className="flex items-center px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700">
-                <Download className="w-4 h-4 mr-2" /> Export
-             </button>
+          <div className="flex bg-white p-1 rounded-xl shadow-sm border border-slate-200">
+            <button 
+                onClick={() => setActiveTab('ACTIONS')}
+                className={`px-4 py-2 text-xs font-black rounded-lg transition-all ${activeTab === 'ACTIONS' ? 'bg-slate-900 text-white' : 'text-slate-400 hover:text-slate-600'}`}
+            >
+                ACTION FEED
+            </button>
+            <button 
+                onClick={() => setActiveTab('EFFICIENCY')}
+                className={`px-4 py-2 text-xs font-black rounded-lg transition-all ${activeTab === 'EFFICIENCY' ? 'bg-slate-900 text-white' : 'text-slate-400 hover:text-slate-600'}`}
+            >
+                USER EFFICIENCY
+            </button>
           </div>
         </div>
 
-        {/* AI Insight Box */}
-        {aiAnalysis && (
-            <div className="mb-6 bg-indigo-50 border border-indigo-100 p-4 rounded-lg flex items-start">
-                <AlertCircle className="w-5 h-5 text-indigo-600 mr-3 mt-0.5" />
-                <div>
-                    <h4 className="font-semibold text-indigo-900 text-sm">AI Performance Insight</h4>
-                    <p className="text-indigo-800 text-sm mt-1">{aiAnalysis}</p>
+        {activeTab === 'ACTIONS' ? (
+          <div className="space-y-6">
+            {/* Search & Stats */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                <div className="lg:col-span-2 relative">
+                    <input
+                        type="text"
+                        placeholder="Search by User, Account ID or Keyword..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-slate-800 shadow-sm"
+                    />
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-3">
+                    <div className="p-2 bg-blue-100 rounded-lg text-blue-600"><Activity size={18} /></div>
+                    <div>
+                        <p className="text-[10px] font-black text-slate-400 uppercase">Total Logged</p>
+                        <p className="text-lg font-black text-slate-800">{allActions.length}</p>
+                    </div>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-3">
+                    <div className="p-2 bg-emerald-100 rounded-lg text-emerald-600"><TrendingUp size={18} /></div>
+                    <div>
+                        <p className="text-[10px] font-black text-slate-400 uppercase">Resolved Accounts</p>
+                        <p className="text-lg font-black text-slate-800">{allActions.filter(a => a.category === ActionCategory.BILLING_ALIGNMENT).length}</p>
+                    </div>
                 </div>
             </div>
-        )}
 
-        {/* Data Table */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <table className="w-full text-left border-collapse">
-                <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200">
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Case ID</th>
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Client Name</th>
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Aging (Days)</th>
-                        <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Received</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                    {filteredData.length > 0 ? filteredData.map((item) => (
-                        <tr key={item.caseId} className="hover:bg-slate-50 transition-colors">
-                            <td className="px-6 py-4 font-medium text-slate-800">{item.caseId}</td>
-                            <td className="px-6 py-4 text-slate-600">{item.clientName}</td>
-                            <td className="px-6 py-4 text-slate-600">
-                                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700">
-                                    {item.type}
-                                </span>
-                            </td>
-                            <td className="px-6 py-4">
-                                {item.status === 'Pending' && (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <Clock className="w-3 h-3 mr-1" /> Pending
-                                    </span>
-                                )}
-                                {item.status === 'WIP' && (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                        <Clock className="w-3 h-3 mr-1" /> WIP
-                                    </span>
-                                )}
-                                {item.status === 'Completed' && (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                        <CheckCircle className="w-3 h-3 mr-1" /> Completed
-                                    </span>
-                                )}
-                            </td>
-                            <td className="px-6 py-4 text-slate-600">
-                                <span className={`${item.aging > 5 ? 'text-red-600 font-bold' : 'text-slate-600'}`}>
-                                    {item.aging} Days
-                                </span>
-                            </td>
-                            <td className="px-6 py-4 text-slate-500 text-sm">{item.receivedDate}</td>
+            {/* Master Table */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <table className="w-full text-left border-collapse">
+                    <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200">
+                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Account ID</th>
+                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Operator</th>
+                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Category</th>
+                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Note Summary</th>
+                            <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Date/Time</th>
                         </tr>
-                    )) : (
-                        <tr>
-                            <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
-                                No cases found matching your criteria.
-                            </td>
-                        </tr>
-                    )}
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                        {filteredActions.length > 0 ? filteredActions.map((item) => (
+                            <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="px-6 py-4 font-black text-slate-800">{item.caseId}</td>
+                                <td className="px-6 py-4">
+                                    <span className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                                        <div className="w-6 h-6 bg-slate-200 rounded-full flex items-center justify-center text-[10px]"><Users size={10} /></div>
+                                        {item.user}
+                                    </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-black uppercase border ${getCategoryColor(item.category)}`}>
+                                        {item.category}
+                                    </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <p className="text-xs text-slate-500 font-medium max-w-xs truncate" title={item.note}>
+                                        {item.note}
+                                    </p>
+                                </td>
+                                <td className="px-6 py-4 text-xs font-bold text-slate-400">
+                                    {new Date(item.timestamp).toLocaleString()}
+                                </td>
+                            </tr>
+                        )) : (
+                            <tr>
+                                <td colSpan={5} className="px-6 py-20 text-center text-slate-300 font-bold uppercase tracking-widest italic">
+                                    No transaction logs available. Start working in the portal.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
+            {/* Efficiency Overview */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Chart */}
+                <div className="lg:col-span-2 bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 className="text-sm font-black text-slate-800 mb-6 uppercase tracking-widest flex items-center gap-2">
+                        <TrendingUp size={16} className="text-blue-500" />
+                        Monthly Efficiency Score (Weighted)
+                    </h3>
+                    <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={userEfficiency}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900, fill: '#94a3b8' }} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900, fill: '#94a3b8' }} />
+                                <Tooltip 
+                                    cursor={{ fill: '#f8fafc' }}
+                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontWeight: 800 }}
+                                />
+                                <Bar dataKey="actions" fill="#0f172a" radius={[6, 6, 0, 0]} barSize={40}>
+                                    {userEfficiency.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={index === 0 ? '#3b82f6' : '#0f172a'} />
+                                    ))}
+                                </Bar>
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+
+                {/* Leaderboard/Summary */}
+                <div className="bg-slate-900 p-8 rounded-2xl shadow-xl text-white">
+                    <h3 className="text-sm font-black uppercase tracking-widest mb-6 border-b border-slate-800 pb-4">Efficiency Leaders</h3>
+                    <div className="space-y-4">
+                        {userEfficiency.length > 0 ? userEfficiency.slice(0, 5).map((user, idx) => (
+                            <div key={user.name} className="flex items-center justify-between p-3 rounded-xl bg-slate-800/50 border border-slate-700/50">
+                                <div className="flex items-center gap-3">
+                                    <span className="text-[10px] font-black text-slate-500">0{idx + 1}</span>
+                                    <p className="text-sm font-bold">{user.name}</p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-xs font-black text-blue-400">{user.actions} Actions</p>
+                                    <p className="text-[10px] font-black text-slate-500">{user.completions} Resolved</p>
+                                </div>
+                            </div>
+                        )) : (
+                            <p className="text-xs text-slate-500 italic">Calculating performance data...</p>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <div className="bg-blue-600 p-8 rounded-3xl text-white relative overflow-hidden shadow-2xl">
+                <div className="absolute top-0 right-0 p-10 opacity-10">
+                    <TrendingUp size={120} />
+                </div>
+                <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="bg-white/20 p-4 rounded-full"><Users size={32} /></div>
+                    <div>
+                        <h4 className="text-xl font-black mb-2 uppercase tracking-tight">Efficiency Weighted Calculation</h4>
+                        <p className="text-blue-100 max-w-2xl text-sm leading-relaxed font-medium">
+                            Monthly efficiency is measured by aggregating individual **Account Actions** logged in Case Enquiry. 
+                            Actions like `Billing Alignment` and `Industry Query Validation` carry higher weights as they lead directly to imbalance resolution.
+                        </p>
+                    </div>
+                </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

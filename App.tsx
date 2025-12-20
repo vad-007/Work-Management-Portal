@@ -5,13 +5,16 @@ import ReportingModule from './components/ReportingModule';
 import CaseEnquiry from './components/CaseEnquiry';
 import AttendancePlanner from './components/AttendancePlanner';
 import Login from './components/Login';
-import { ViewState, User, UserStatus } from './types';
+import { ViewState, User, UserStatus, CaseData } from './types';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState<ViewState>(ViewState.DASHBOARD);
   const [activeUserCount, setActiveUserCount] = useState<number>(25);
   const [currentStatus, setCurrentStatus] = useState<UserStatus>(UserStatus.REGULAR);
+  
+  // Global Case Store for persistence across tab switches
+  const [caseStore, setCaseStore] = useState<Record<string, CaseData>>({});
 
   // Simulate fluctuating active user count for "Real-time" effect
   useEffect(() => {
@@ -33,10 +36,9 @@ const App: React.FC = () => {
   }, [currentStatus]);
 
   const handleLogin = (userId: string) => {
-    // In a real app, we would validate against the Google Sheet here
     setCurrentUser({
       id: userId,
-      name: `Employee ${userId.slice(-3)}`, // Mock name based on ID
+      name: `User ${userId.slice(-3)}`,
       role: 'Associate',
       isOnline: true,
       status: UserStatus.REGULAR
@@ -53,14 +55,24 @@ const App: React.FC = () => {
     setCurrentStatus(status);
   };
 
+  const updateGlobalCaseStore = (caseId: string, data: CaseData) => {
+    setCaseStore(prev => ({ ...prev, [caseId]: data }));
+  };
+
   const renderContent = () => {
     switch (currentView) {
       case ViewState.DASHBOARD:
         return <Dashboard currentUser={currentUser!} currentStatus={currentStatus} onLogout={handleLogout} />;
       case ViewState.REPORTING:
-        return <ReportingModule />;
+        return <ReportingModule caseStore={caseStore} />;
       case ViewState.CASE_ENQUIRY:
-        return <CaseEnquiry />;
+        return (
+          <CaseEnquiry 
+            currentUser={currentUser!} 
+            caseStore={caseStore} 
+            onUpdateStore={updateGlobalCaseStore} 
+          />
+        );
       case ViewState.ATTENDANCE:
         return <AttendancePlanner />;
       default:
