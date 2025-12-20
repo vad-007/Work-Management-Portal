@@ -1,3 +1,4 @@
+
 export enum ViewState {
   DASHBOARD = 'DASHBOARD',
   REPORTING = 'REPORTING',
@@ -19,7 +20,8 @@ export enum ActionCategory {
   METER_READ_REQ = 'Meter Read Request',
   BILLING_ALIGNMENT = 'Billing Realignment',
   INDUSTRY_VAL = 'Industry Charge Validation',
-  TECH_DISCREPANCY = 'Technical Discrepancy'
+  TECH_DISCREPANCY = 'Technical Discrepancy',
+  FINANCIAL_ADJUSTMENT = 'Financial Adjustment'
 }
 
 export enum UserStatus {
@@ -53,6 +55,14 @@ export interface CaseAction {
   note: string;
   statusAtTime: CaseStatus;
   category: ActionCategory;
+  financialSnapshot?: {
+    industryKwh?: number;
+    industryAmount?: number;
+    billingKwh?: number;
+    billingAmount?: number;
+    originalBillingKwh?: number;
+    originalBillingAmount?: number;
+  };
 }
 
 export interface CaseData {
@@ -65,14 +75,28 @@ export interface CaseData {
   history: CaseAction[];
   utilityType?: 'Electricity' | 'Gas';
   imbalanceAmount?: string;
+  
+  // Industry Side
+  industryKwh?: number;
+  industryAmount?: number;
+  
+  // Billing Side (New / Corrected)
+  billingKwh?: number;
+  billingAmount?: number;
+  billedInvoiceRef?: string;
+  
+  // Billing Side (Original / Reversed)
+  originalBillingKwh?: number;
+  originalBillingAmount?: number;
+  reversedInvoiceRef?: string;
 }
 
 export interface ProductionMetric {
   date: string;
   hoursWorked: number;
   accountsProcessed: number;
-  effectiveness: number; // Accounts per hour
-  adherence: number; // Percentage
+  effectiveness: number;
+  adherence: number;
 }
 
 export interface AttendancePlan {
